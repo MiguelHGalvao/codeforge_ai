@@ -1,0 +1,2 @@
+PyOrbe 2.0 QA deployment — 2027-01-01
+AI provider access remains disabled. No production routes.

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="description" content="PyOrbe: assistente especializado em programação em Python.">
+  <title>PyOrbe — Python, do seu jeito</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body class="app-page">
+  <button id="drawer-backdrop" class="drawer-backdrop" type="button" aria-label="Fechar configurações" hidden></button>
+  <aside id="sidebar" class="sidebar" aria-label="Navegação e configurações">
+    <div class="sidebar-heading"><a class="brand" href="/" aria-label="PyOrbe, início"><span class="orb" aria-hidden="true"></span>PyOrbe<span class="version">2.0</span></a><button id="close-drawer" class="icon-button drawer-close" type="button" aria-label="Fechar configurações">×</button></div>
+    <button id="new" class="new" type="button"><span aria-hidden="true">＋</span> Nova conversa</button>
+    <nav class="desktop-modes" aria-label="Modo de atendimento">
+      <span class="nav-label">Modos</span>
+      <button class="mode active" data-mode="general" aria-pressed="true"><span class="mode-icon" aria-hidden="true">&gt;_</span><span><strong>Assistente</strong><small>Crie e tire dúvidas</small></span></button>
+      <button class="mode" data-mode="learn" aria-pressed="false"><span class="mode-icon" aria-hidden="true">?</span><span><strong>Aprender</strong><small>Entenda passo a passo</small></span></button>
+      <button class="mode" data-mode="debug" aria-pressed="false"><span class="mode-icon" aria-hidden="true">!</span><span><strong>Depurar</strong><small>Investigue erros</small></span></button>
+      <button class="mode" data-mode="review" aria-pressed="false"><span class="mode-icon" aria-hidden="true">✓</span><span><strong>Revisar código</strong><small>Qualidade e melhorias</small></span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <h2 class="settings-title">Configurações</h2>
+      <section class="key-settings" aria-label="Fonte de acesso">
+        <label for="funding">Fonte de acesso</label>
+        <select id="funding"><option value="shared">Cota PyOrbe</option><option value="personal">Minha chave Groq</option></select>
+        <p id="funding-info" class="key-help">Cota compartilhada, sujeita a limites.</p>
+        <div id="personal-settings" hidden>
+          <label for="provider-key">Chave de API Groq</label>
+          <input id="provider-key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="256" placeholder="Chave Groq" disabled>
+          <button id="apply-key" type="button" disabled>Usar nesta sessão</button>
+          <button id="remove-key" type="button" hidden>Remover chave</button>
+          <p id="key-status" class="key-help" role="status">Chave não configurada.</p>
+          <p class="key-help">Quando habilitada, a chave é transmitida ao backend e à Groq somente para autenticação. Não é salva. Aplicam-se os limites e possíveis custos da sua conta.</p>
+          <p class="key-help">Use apenas uma conta própria autorizada e que cumpra os requisitos do fornecedor. <a href="/privacidade.html">Privacidade</a>.</p>
+          <a id="manage-keys" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" hidden>Gerenciar minhas chaves ↗</a>
+        </div>
+      </section>
+      <label class="toggle"><input id="save" type="checkbox"> Salvar conversa neste dispositivo</label>
+      <button id="theme" class="settings-button" type="button"><span aria-hidden="true">◐</span> <span id="theme-label">Tema claro</span></button>
+      <button id="clear-local" class="settings-button" type="button">Apagar dados locais</button>
+      <div class="project-links"><a href="https://github.com/MiguelHGalvao/codeforge_ai" target="_blank" rel="noopener">Código-fonte ↗</a><a href="https://miguelgalvao.com.br/">Sobre o autor ↗</a><a href="/privacidade.html">Privacidade</a><a href="/termos.html">Termos</a></div>
+      <p class="project-credit">Projeto educacional independente de Miguel Galvão.</p>
+    </div>
+  </aside>
+  <main id="main-content">
+    <header class="app-header">
+      <a class="brand mobile-brand" href="/" aria-label="PyOrbe, início"><span class="orb" aria-hidden="true"></span>PyOrbe</a>
+      <div class="header-mode"><span id="mode-label">Assistente Python</span><small id="mode-description">Crie soluções e esclareça suas dúvidas.</small></div>
+      <div class="header-actions"><span id="status" class="status-badge" data-state="loading" role="status">Conectando</span><button id="mobile-new" class="icon-button mobile-control" type="button" aria-label="Nova conversa" title="Nova conversa">＋</button><button id="open-drawer" class="icon-button mobile-control" type="button" aria-expanded="false" aria-controls="sidebar" aria-label="Abrir configurações" title="Configurações">☰</button></div>
+    </header>
+    <nav class="mobile-modes" aria-label="Modo de atendimento">
+      <button class="mode active" data-mode="general" aria-pressed="true"><span aria-hidden="true">&gt;_</span>Assistente</button>
+      <button class="mode" data-mode="learn" aria-pressed="false"><span aria-hidden="true">?</span>Aprender</button>
+      <button class="mode" data-mode="debug" aria-pressed="false"><span aria-hidden="true">!</span>Depurar</button>
+      <button class="mode" data-mode="review" aria-pressed="false" aria-label="Revisar código"><span aria-hidden="true">✓</span>Revisar</button>
+    </nav>
+    <section id="thread" class="thread" aria-label="Conversa" aria-live="polite">
+      <section id="privacy-notice" class="privacy-notice" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Sua privacidade</h2>
+        <p id="privacy-summary">Não envie dados pessoais, documentos, senhas ou chaves em mensagens. O histórico local é opcional.</p>
+        <div class="privacy-actions"><a href="/privacidade.html">Aviso de privacidade</a><a href="/termos.html">Termos</a><button id="privacy-continue" type="button">Entendi</button></div>
+      </section>
+      <div id="welcome" class="welcome">
+        <div class="hero-mark"><span class="orb hero-orb" aria-hidden="true"></span></div>
+        <h1 id="welcome-title">O que vamos construir?</h1>
+        <p id="welcome-description">Explore, aprenda e resolva problemas em Python, do seu jeito.</p>
+        <div class="suggestions" id="suggestions" aria-label="Exemplos de perguntas">
+          <button type="button" data-suggestion disabled><span class="suggestion-icon" aria-hidden="true">?</span><strong>Entender um conceito</strong><span class="suggestion-detail">Listas e dicionários</span></button>
+          <button type="button" data-suggestion disabled><span class="suggestion-icon" aria-hidden="true">&gt;_</span><strong>Construir um projeto</strong><span class="suggestion-detail">Da ideia ao código</span></button>
+          <button type="button" data-suggestion disabled><span class="suggestion-icon" aria-hidden="true">!</span><strong>Resolver um erro</strong><span class="suggestion-detail">Diagnóstico passo a passo</span></button>
+          <button type="button" data-suggestion disabled><span class="suggestion-icon" aria-hidden="true">✓</span><strong>Melhorar meu código</strong><span class="suggestion-detail">Qualidade e testes</span></button>
+        </div>
+      </div>
+    </section>
+    <div class="composer-area">
+      <div id="access-banner" class="access-banner" role="status"><span class="access-dot" aria-hidden="true"></span><span id="access-message">Verificando disponibilidade do assistente…</span></div>
+      <form id="composer" data-locked="true">
+        <label class="sr-only" for="message">Sua mensagem</label>
+        <textarea id="message" rows="1" maxlength="8000" placeholder="Aguarde a conexão" required disabled aria-describedby="access-message"></textarea>
+        <div class="composer-actions"><span id="count">0 / 8000</span><button id="send" type="submit" disabled>Enviar <span aria-hidden="true">↑</span></button></div>
+      </form>
+      <div id="turnstile"></div><p id="notice" role="alert" hidden></p>
+      <footer><span id="footer-disclosure">IA pode errar. Não envie dados sensíveis.</span> <a href="/privacidade.html">Privacidade</a> · <a href="/termos.html">Termos</a></footer>
+    </div>
+  </main>
+</body>
+</html>

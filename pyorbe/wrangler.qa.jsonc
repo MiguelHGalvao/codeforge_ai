@@ -1,0 +1,38 @@
+{
+  "name": "pyorbe-qa",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-31",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pyorbe-quota-qa",
+      "database_id": "3755b2a5-2fad-4fc8-981f-b76f6158bf43"
+    }
+  ],
+  "vars": {
+    "GROQ_MODEL": "openai/gpt-oss-20b",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAHNCoTkR9RcinVbg",
+    "TURNSTILE_HOSTNAME": "pyorbe-qa.miguel-25-02-2011.workers.dev",
+    "DAILY_IP_LIMIT": "15",
+    "DAILY_GLOBAL_LIMIT": "30",
+    "GROQ_ACCESS_APPROVED": "false"
+  },
+  "triggers": {
+    "crons": [
+      "0 4 * * *"
+    ]
+  },
+  "observability": {
+    "enabled": false
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true
+}
