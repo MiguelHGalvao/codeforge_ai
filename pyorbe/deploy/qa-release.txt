@@ -1,2 +1,3 @@
-PyOrbe 2.0 QA deployment — 2027-01-01
+PyOrbe 2.0 QA deployment — 2027-01-01 — responsive refinement
+28 tests; independent modes, mobile drawer and visible QA lock.
 AI provider access remains disabled. No production routes.
