@@ -9,11 +9,13 @@ const json = (value, status = 200, extra = {}) => new Response(JSON.stringify(va
 const fail = (code, status) => json({ error: code }, status);
 const modes = Object.keys(MODE_PROMPTS);
 const positive = (v, fallback, max) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? Math.min(n, max) : fallback; };
-const present = e => Boolean(e.GROQ_API_KEY && e.TURNSTILE_SECRET && e.TURNSTILE_SITE_KEY && e.QUOTA_HASH_SECRET && e.DB && e.TURNSTILE_HOSTNAME);
+const present = e => Boolean(e.TURNSTILE_SECRET && e.TURNSTILE_SITE_KEY && e.QUOTA_HASH_SECRET && e.DB && e.TURNSTILE_HOSTNAME);
+const validKey = key => typeof key === 'string' && /^[A-Za-z0-9_-]{20,256}$/.test(key);
 
 export function validatePayload(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
-  const { message, history = [], token, mode = 'general' } = body;
+  const { message, history = [], token, mode = 'general', funding = 'shared' } = body;
+  if (funding !== 'shared' && funding !== 'personal') return null;
   if (typeof message !== 'string' || !message.trim() || message.length > LIMITS.message || typeof token !== 'string' || !token || token.length > 2048 || !modes.includes(mode)) return null;
   if (!Array.isArray(history) || history.length > LIMITS.history || history.length % 2 !== 0) return null;
   let chars = message.length;
@@ -24,7 +26,7 @@ export function validatePayload(body) {
     if (chars > LIMITS.context) return null;
     sanitized.push({ role: item.role, content: item.content });
   }
-  return { message: message.trim(), history: sanitized, token, mode };
+  return { message: message.trim(), history: sanitized, token, mode, funding };
 }
 
 async function limitedJSON(request) {
@@ -62,7 +64,7 @@ export async function handleRequest(request, env, fetcher = fetch, now = new Dat
   const url = new URL(request.url);
   if (url.pathname === '/api/config') {
     if (request.method !== 'GET') return fail('method_not_allowed', 405);
-    return json({ ready: present(env), siteKey: env.TURNSTILE_SITE_KEY || '', maxMessage: LIMITS.message });
+    return json({ ready: present(env), sharedAvailable: present(env) && Boolean(env.GROQ_API_KEY), personalAvailable: present(env), sharedDailyLimit: positive(env.DAILY_GLOBAL_LIMIT, 150, 1000), siteKey: env.TURNSTILE_SITE_KEY || '', maxMessage: LIMITS.message });
   }
   if (url.pathname !== '/api/chat') {
     if (url.pathname.startsWith('/api/')) return fail('not_found', 404);
@@ -75,6 +77,12 @@ export async function handleRequest(request, env, fetcher = fetch, now = new Dat
   try { payload = validatePayload(await limitedJSON(request)); }
   catch (e) { return fail(e.message === 'too_large' ? 'payload_too_large' : 'invalid_payload', e.message === 'too_large' ? 413 : 400); }
   if (!payload) return fail('invalid_payload', 400);
+  const personal = payload.funding === 'personal';
+  const suppliedKey = request.headers.get('X-PyOrbe-Provider-Key');
+  if (personal && !validKey(suppliedKey)) return fail('invalid_personal_key', 400);
+  if (!personal && suppliedKey !== null) return fail('invalid_payload', 400);
+  if (!personal && !env.GROQ_API_KEY) return fail('shared_unavailable', 503);
+  const providerKey = personal ? suppliedKey : env.GROQ_API_KEY;
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip) return fail('verification_unavailable', 503);
   try {
@@ -95,23 +103,31 @@ export async function handleRequest(request, env, fetcher = fetch, now = new Dat
   const maxGlobal = positive(env.DAILY_GLOBAL_LIMIT, 150, 1000);
   try {
     const subject = await subjectHash(env.QUOTA_HASH_SECRET, ip, day);
-    if (!await reserve(env.DB, day, 'ip', subject, maxIp)) return fail('visitor_limit', 429);
-    if (!await reserve(env.DB, day, 'global', 'all', maxGlobal)) return fail('daily_limit', 429);
+    if (personal) {
+      // Independent per-minute infrastructure protection, no shared daily quota.
+      const minute = now.toISOString().slice(0, 16);
+      if (!await reserve(env.DB, minute, 'ip', subject, 10)) return fail('personal_rate_limit', 429);
+      if (!await reserve(env.DB, minute, 'global', 'all', 60)) return fail('personal_rate_limit', 429);
+    } else {
+      if (!await reserve(env.DB, day, 'ip', subject, maxIp)) return fail('visitor_limit', 429);
+      if (!await reserve(env.DB, day, 'global', 'all', maxGlobal)) return fail('daily_limit', 429);
+    }
   } catch { return fail('quota_unavailable', 503); }
 
   try {
     const messages = [{ role: 'system', content: `${SYSTEM_PROMPT}\n\nModo de atendimento: ${MODE_PROMPTS[payload.mode]}` }, ...payload.history, { role: 'user', content: payload.message }];
     const completion = await fetcher('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST', headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
+      method: 'POST', headers: { Authorization: `Bearer ${providerKey}`, 'Content-Type': 'application/json' }, redirect: 'error',
       body: JSON.stringify({ model: env.GROQ_MODEL || 'openai/gpt-oss-20b', messages, temperature: 0.4, max_completion_tokens: LIMITS.output, stream: false, reasoning_effort: 'low', reasoning_format: 'hidden' }),
       signal: AbortSignal.timeout(30000),
     });
     if (completion.status === 429) return fail('provider_limit', 503);
+    if (personal && (completion.status === 401 || completion.status === 403)) return fail('invalid_personal_key', 401);
     if (!completion.ok) return fail('provider_unavailable', 502);
     const data = await completion.json();
     const content = data.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || !content.trim()) return fail('empty_response', 502);
-    return json({ answer: content.slice(0, 16000), truncated: data.choices?.[0]?.finish_reason === 'length' });
+    return json({ answer: content.replaceAll(providerKey, '[redacted]').slice(0, 16000), truncated: data.choices?.[0]?.finish_reason === 'length' });
   } catch { return fail('provider_unavailable', 502); }
 }
 
