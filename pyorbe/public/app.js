@@ -1,0 +1,51 @@
+const $ = id => document.getElementById(id);
+const storage = { get(key) { try { return localStorage.getItem(key); } catch { return null; } }, set(key, value) { try { localStorage.setItem(key, value); } catch {} }, remove(key) { try { localStorage.removeItem(key); } catch {} } };
+const names = { general:'Assistente Python', learn:'Aprender', debug:'Depurar', review:'Revisar código' };
+const errors = { verification_failed:'Não foi possível verificar sua solicitação. Tente novamente.', verification_unavailable:'A verificação está temporariamente indisponível.', visitor_limit:'Limite diário deste acesso atingido. Volte amanhã (UTC).', daily_limit:'O limite diário do PyOrbe foi atingido. Volte amanhã (UTC).', provider_limit:'O provedor está temporariamente no limite. Tente mais tarde.', provider_unavailable:'O assistente está temporariamente indisponível.', quota_unavailable:'Controle de acesso indisponível. Tente mais tarde.', not_configured:'O serviço ainda não foi configurado.', invalid_payload:'Mensagem inválida ou muito longa.', empty_response:'O modelo não retornou uma resposta. Tente novamente.' };
+let history = [], mode='general', config=null, busy=false;
+const save = $('save'); save.checked = storage.get('pyorbe-save') === 'yes';
+if (save.checked) {
+  try { const data=JSON.parse(storage.get('pyorbe-history') || '[]'); if(Array.isArray(data) && data.every((m,i)=>m?.role===(i%2?'assistant':'user') && typeof m.content==='string') && data.length%2===0) history=data.slice(-40); } catch {}
+}
+function persist(){ if(save.checked) storage.set('pyorbe-history', JSON.stringify(history.slice(-40))); else storage.remove('pyorbe-history'); }
+save.addEventListener('change',()=>{storage.set('pyorbe-save',save.checked?'yes':'no');persist();});
+const theme=storage.get('pyorbe-theme'); if(theme==='light'||theme==='dark') document.documentElement.dataset.theme=theme;
+$('theme').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=next;storage.set('pyorbe-theme',next);});
+function setMode(next){mode=next; $('mode-label').textContent=names[mode];document.querySelectorAll('[data-mode]').forEach(b=>{const active=b.dataset.mode===mode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(!busy)setMode(b.dataset.mode);}));
+document.querySelectorAll('[data-suggestion]').forEach(b=>b.addEventListener('click',()=>{if(!busy){$('message').value=b.dataset.suggestion;update();$('message').focus();}}));
+function notice(text=''){ $('notice').textContent=text;$('notice').hidden=!text; }
+function update(){const v=$('message').value; $('count').textContent=`${v.length} / 8000`;$('send').disabled=busy||!config?.ready||!v.trim();$('new').disabled=busy;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=busy); }
+function append(role, content, pending=false){
+  const item=document.createElement('article');item.className=`message ${role}`;
+  const label=document.createElement('span');label.className='message-label';label.textContent=role==='user'?'Você':'PyOrbe';item.append(label);
+  const body=document.createElement('div');body.className='message-body';
+  if(role==='user'||pending) body.textContent=content;
+  else for(const [i,part] of content.split(/```/).entries()){
+    if(i%2===0){const t=document.createElement('span');t.textContent=part;body.append(t);continue;}
+    const line=part.indexOf('\n');const lang=line<0?'':part.slice(0,line).trim();const code=line<0?part:part.slice(line+1);const wrap=document.createElement('div');wrap.className='code-wrap';const head=document.createElement('div');head.className='code-head';const name=document.createElement('span');name.textContent=/^[\w+-]{1,25}$/.test(lang)?lang:'Código';const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar';copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code);copy.textContent='Copiado!';}catch{copy.textContent='Não copiado';}});head.append(name,copy);const pre=document.createElement('pre');const c=document.createElement('code');c.textContent=code;pre.append(c);wrap.append(head,pre);body.append(wrap);
+  }
+  item.append(body);$('thread').append(item);
+}
+function render(){document.querySelectorAll('.message').forEach(e=>e.remove());$('welcome').hidden=history.length>0;for(const m of history)append(m.role,m.content);}
+function context(message){let total=message.length;const selected=[];for(let i=history.length-2;i>=0&&selected.length<8;i-=2){const pair=history.slice(i,i+2).map(m=>({role:m.role,content:m.content.slice(0,8000)}));const n=pair.reduce((s,m)=>s+m.content.length,0);if(total+n>18000)break;total+=n;selected.unshift(...pair);}return selected;}
+async function token(){
+  for(let i=0;i<100&&!window.turnstile;i++)await new Promise(r=>setTimeout(r,100));
+  if(!window.turnstile)throw new Error('verification_unavailable');
+  return new Promise((resolve,reject)=>{
+    let widget;let done=false;let timeout;
+    function finish(err,value){if(done)return;done=true;clearTimeout(timeout);if(widget!==undefined)window.turnstile.remove(widget);if(err)reject(new Error(err));else resolve(value);}
+    timeout=setTimeout(()=>finish('verification_unavailable'),90000);
+    try{widget=window.turnstile.render('#turnstile',{sitekey:config.siteKey,action:'chat',execution:'execute',appearance:'interaction-only',callback:t=>finish(null,t),'error-callback':()=>{finish('verification_failed');return true;},'expired-callback':()=>finish('verification_failed')});window.turnstile.execute(widget);}catch{finish('verification_unavailable');}
+  });
+}
+$('message').addEventListener('input',update);
+$('message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('composer').requestSubmit();}});
+$('new').addEventListener('click',()=>{if(busy)return;history=[];persist();$('message').value='';notice();render();update();$('message').focus();});
+$('composer').addEventListener('submit',async e=>{
+  e.preventDefault();const message=$('message').value.trim();if(!message||busy||!config?.ready)return;
+  busy=true;notice();update();$('welcome').hidden=true;append('user',message);append('assistant','Preparando resposta…',true);$('thread').lastElementChild?.scrollIntoView({block:'nearest'});
+  try{const proof=await token();const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,history:context(message),token:proof,mode}),signal:AbortSignal.timeout(45000)});const data=await response.json();if(!response.ok||typeof data.answer!=='string')throw new Error(data.error||'provider_unavailable');history.push({role:'user',content:message},{role:'assistant',content:data.answer});history=history.slice(-40);persist();$('message').value='';if(data.truncated)notice('Resposta interrompida pelo limite de tamanho. Você pode pedir para continuar.');}catch(err){notice(errors[err.message]||'Não foi possível enviar. Sua mensagem foi preservada; tente novamente.');}finally{busy=false;render();update();$('thread').lastElementChild?.scrollIntoView({block:'nearest'});$('message').focus();}
+});
+render();update();
+try{const r=await fetch('/api/config',{cache:'no-store'});if(!r.ok)throw Error();config=await r.json();$('status').textContent=config.ready?'Disponível':'Não configurado';if(!config.ready)notice(errors.not_configured);}catch{$('status').textContent='Indisponível';notice('Não foi possível conectar ao serviço.');}update();
