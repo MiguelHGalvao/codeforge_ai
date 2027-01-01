@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PyOrbe: assistente de IA para programação em Python.">
+  <title>PyOrbe — Python, do seu jeito</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="PyOrbe, início"><span class="orb" aria-hidden="true"></span>PyOrbe<span class="version">2.0</span></a>
+    <button id="new" class="new">＋ Nova conversa</button>
+    <nav aria-label="Modo de atendimento">
+      <span class="nav-label">MODOS</span>
+      <button class="mode active" data-mode="general" aria-pressed="true">◈ &nbsp; Assistente</button>
+      <button class="mode" data-mode="learn" aria-pressed="false">◇ &nbsp; Aprender</button>
+      <button class="mode" data-mode="debug" aria-pressed="false">⌁ &nbsp; Depurar</button>
+      <button class="mode" data-mode="review" aria-pressed="false">▤ &nbsp; Revisar código</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <label class="toggle"><input id="save" type="checkbox"> Salvar conversa neste dispositivo</label>
+      <button id="theme" class="mode" aria-label="Alternar tema">◐ &nbsp; Alternar tema</button>
+      <a href="https://github.com/MiguelHGalvao/codeforge_ai" target="_blank" rel="noopener">Código-fonte ↗</a>
+      <a href="https://miguelgalvao.com.br/">Miguel Galvão ↗</a>
+    </div>
+  </aside>
+  <main>
+    <header><span class="mobile-brand">PyOrbe</span><span id="mode-label">Assistente Python</span><span id="status" role="status">Conectando…</span></header>
+    <section id="thread" class="thread" aria-label="Conversa" aria-live="polite">
+      <div id="welcome" class="welcome">
+        <div class="orb hero-orb" aria-hidden="true"></div>
+        <h1>O que vamos construir?</h1>
+        <p>Explore, aprenda e resolva problemas em Python com um assistente especializado.</p>
+        <div class="suggestions">
+          <button data-suggestion="Explique como funcionam listas e dicionários em Python, com exemplos."> <strong>Entender um conceito</strong><span>Listas e dicionários →</span></button>
+          <button data-suggestion="Ajude-me a começar um projeto Python. Faça perguntas sobre meus requisitos."><strong>Construir um projeto</strong><span>Da ideia ao código →</span></button>
+          <button data-suggestion="Ajude-me a diagnosticar um erro em meu código Python. O que preciso enviar?"><strong>Resolver um erro</strong><span>Diagnóstico passo a passo →</span></button>
+          <button data-suggestion="Como posso melhorar a qualidade e os testes do meu código Python?"><strong>Melhorar meu código</strong><span>Qualidade e testes →</span></button>
+        </div>
+      </div>
+    </section>
+    <div class="composer-area">
+      <form id="composer">
+        <label class="sr-only" for="message">Sua mensagem</label>
+        <textarea id="message" rows="2" maxlength="8000" placeholder="Pergunte sobre Python…" required></textarea>
+        <div class="composer-actions"><span id="count">0 / 8000</span><button id="send" type="submit" disabled>Enviar ↑</button></div>
+      </form>
+      <div id="turnstile"></div><p id="notice" role="alert" hidden></p>
+      <footer>IA pode errar. Não envie senhas, chaves ou dados sensíveis. As mensagens são enviadas à Groq para gerar respostas.</footer>
+    </div>
+  </main>
+</body>
+</html>
