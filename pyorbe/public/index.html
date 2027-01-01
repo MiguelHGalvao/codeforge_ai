@@ -6,7 +6,6 @@
   <meta name="description" content="PyOrbe: assistente de IA para programação em Python.">
   <title>PyOrbe — Python, do seu jeito</title>
   <link rel="stylesheet" href="/style.css">
-  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
   <script type="module" src="/app.js"></script>
 </head>
 <body>
@@ -32,10 +31,12 @@
           <button id="remove-key" type="button" hidden>Remover chave</button>
           <p id="key-status" class="key-help" role="status">Chave não configurada.</p>
           <p class="key-help">A chave é enviada via backend à Groq apenas para autenticar a solicitação. Não é salva. O uso e eventuais custos ficam na sua conta Groq.</p>
+          <p class="key-help">Use somente uma chave de conta própria para a qual você tenha autorização e cumpra a idade mínima e os termos do fornecedor. <a href="/privacidade.html">Saiba como os dados são tratados.</a></p>
           <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Gerenciar minhas chaves ↗</a>
         </div>
       </section>
       <label class="toggle"><input id="save" type="checkbox"> Salvar conversa neste dispositivo</label>
+      <button id="clear-local" class="mode" type="button">Apagar dados locais</button>
       <button id="theme" class="mode" aria-label="Alternar tema">◐ &nbsp; Alternar tema</button>
       <a href="https://github.com/MiguelHGalvao/codeforge_ai" target="_blank" rel="noopener">Código-fonte ↗</a>
       <a href="https://miguelgalvao.com.br/">Miguel Galvão ↗</a>
@@ -43,6 +44,12 @@
   </aside>
   <main>
     <header><span class="mobile-brand">PyOrbe</span><span id="mode-label">Assistente Python</span><span id="status" role="status">Conectando…</span></header>
+    <section id="privacy-notice" class="privacy-notice" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Sua privacidade importa</h2>
+      <p>As mensagens são enviadas à Groq para gerar respostas. A Cloudflare processa sinais de segurança e o PyOrbe mantém contadores pseudonimizados para proteger o acesso. O histórico local é opcional.</p>
+      <p>Não envie dados pessoais, documentos, senhas ou chaves em mensagens. Os serviços podem processar dados fora do Brasil.</p>
+      <div class="privacy-actions"><a href="/privacidade.html">Aviso de privacidade</a><a href="/termos.html">Termos de uso</a><button id="privacy-continue" type="button">Entendi</button></div>
+    </section>
     <section id="thread" class="thread" aria-label="Conversa" aria-live="polite">
       <div id="welcome" class="welcome">
         <div class="orb hero-orb" aria-hidden="true"></div>
@@ -63,7 +70,7 @@
         <div class="composer-actions"><span id="count">0 / 8000</span><button id="send" type="submit" disabled>Enviar ↑</button></div>
       </form>
       <div id="turnstile"></div><p id="notice" role="alert" hidden></p>
-      <footer>IA pode errar. Não envie senhas, chaves ou dados sensíveis. As mensagens são enviadas à Groq para gerar respostas.</footer>
+      <footer>IA pode errar. Não envie senhas, chaves ou dados sensíveis. As mensagens são enviadas à Groq para gerar respostas. <a href="/privacidade.html">Privacidade</a> · <a href="/termos.html">Termos</a></footer>
     </div>
   </main>
 </body>
