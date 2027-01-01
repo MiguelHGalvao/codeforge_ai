@@ -21,7 +21,8 @@
     "TURNSTILE_SITE_KEY": "0x4AAAAAAHNCoTkR9RcinVbg",
     "TURNSTILE_HOSTNAME": "pyorbe-qa.miguel-25-02-2011.workers.dev",
     "DAILY_IP_LIMIT": "15",
-    "DAILY_GLOBAL_LIMIT": "30"
+    "DAILY_GLOBAL_LIMIT": "30",
+    "GROQ_ACCESS_APPROVED": "false"
   },
   "triggers": {
     "crons": [
