@@ -4,18 +4,23 @@ const names = { general:'Assistente Python', learn:'Aprender', debug:'Depurar', 
 const errors = { verification_failed:'Não foi possível verificar sua solicitação. Tente novamente.', verification_unavailable:'A verificação está temporariamente indisponível.', visitor_limit:'Limite diário deste acesso atingido. Volte amanhã (UTC).', daily_limit:'O limite diário do PyOrbe foi atingido. Volte amanhã (UTC).', provider_limit:'O provedor está temporariamente no limite. Tente mais tarde.', provider_unavailable:'O assistente está temporariamente indisponível.', quota_unavailable:'Controle de acesso indisponível. Tente mais tarde.', not_configured:'O serviço ainda não foi configurado.', invalid_payload:'Mensagem inválida ou muito longa.', empty_response:'O modelo não retornou uma resposta. Tente novamente.' };
 let history = [], mode='general', config=null, busy=false;
 let funding='shared', personalKey='';
+const PRIVACY_VERSION='2027-01-01';
+let privacyAcknowledged=false;
+try{privacyAcknowledged=sessionStorage.getItem('pyorbe-privacy')===PRIVACY_VERSION;}catch{}
+const privacyNotice=$('privacy-notice');privacyNotice.hidden=privacyAcknowledged;
+$('privacy-continue').addEventListener('click',()=>{privacyAcknowledged=true;try{sessionStorage.setItem('pyorbe-privacy',PRIVACY_VERSION);}catch{}privacyNotice.hidden=true;update();$('message').focus();});
 const fundingControl=$('funding'), keyInput=$('provider-key');
-Object.assign(errors,{invalid_personal_key:'Chave Groq inválida ou sem autorização. Confira sua chave.',shared_unavailable:'A chave compartilhada está indisponível. Você pode usar sua própria chave Groq.',personal_rate_limit:'Muitas solicitações em pouco tempo. Aguarde um minuto e tente novamente.'});
-function accessReady(){return Boolean(config?.ready && (funding==='personal' ? config.personalAvailable && personalKey : config.sharedAvailable));}
+Object.assign(errors,{invalid_personal_key:'Chave Groq inválida ou sem autorização. Confira sua chave.',shared_unavailable:'A chave compartilhada está indisponível. Você pode usar sua própria chave Groq.',personal_rate_limit:'Muitas solicitações em pouco tempo. Aguarde um minuto e tente novamente.',launch_review_pending:'A aplicação está em homologação. O acesso à IA ainda não foi liberado.',privacy_notice_required:'Leia o aviso de privacidade antes de enviar.'});
+function accessReady(){return Boolean(privacyAcknowledged && config?.privacyVersion===PRIVACY_VERSION && config?.ready && (funding==='personal' ? config.personalAvailable && personalKey : config.sharedAvailable));}
 function updateFunding(){
   $('personal-settings').hidden=funding!=='personal';
   $('funding-info').textContent=funding==='personal'?'Sem consumir a cota compartilhada; aplicam-se os limites da Groq e a proteção contra abuso.':`Cota compartilhada: ${config?.sharedDailyLimit ?? '—'} solicitações por dia (UTC).`;
   $('key-status').textContent=personalKey?'Chave carregada nesta sessão.':'Chave não configurada.';
   $('remove-key').hidden=!personalKey;
-  fundingControl.disabled=busy;keyInput.disabled=busy;$('apply-key').disabled=busy;$('remove-key').disabled=busy;
+  fundingControl.disabled=busy;keyInput.disabled=busy||!config?.personalAvailable||!privacyAcknowledged;$('apply-key').disabled=keyInput.disabled;$('remove-key').disabled=busy;
 }
 fundingControl.addEventListener('change',()=>{if(busy)return;funding=fundingControl.value;if(funding==='shared'){personalKey='';keyInput.value='';}notice();update();});
-$('apply-key').addEventListener('click',()=>{if(busy)return;const key=keyInput.value.trim();if(!/^[A-Za-z0-9_-]{20,256}$/.test(key)){notice(errors.invalid_personal_key);return;}personalKey=key;keyInput.value='';notice();update();});
+$('apply-key').addEventListener('click',()=>{if(busy||!privacyAcknowledged||!config?.personalAvailable)return;const key=keyInput.value.trim();if(!/^[A-Za-z0-9_-]{20,256}$/.test(key)){notice(errors.invalid_personal_key);return;}personalKey=key;keyInput.value='';notice();update();});
 $('remove-key').addEventListener('click',()=>{personalKey='';keyInput.value='';notice();update();});
 const save = $('save'); save.checked = storage.get('pyorbe-save') === 'yes';
 if (save.checked) {
@@ -24,12 +29,14 @@ if (save.checked) {
 function persist(){ if(save.checked) storage.set('pyorbe-history', JSON.stringify(history.slice(-40))); else storage.remove('pyorbe-history'); }
 save.addEventListener('change',()=>{storage.set('pyorbe-save',save.checked?'yes':'no');persist();});
 const theme=storage.get('pyorbe-theme'); if(theme==='light'||theme==='dark') document.documentElement.dataset.theme=theme;
+$('clear-local').addEventListener('click',()=>{if(busy)return;if(!confirm('Apagar o histórico, a chave da sessão e as preferências locais do PyOrbe?'))return;history=[];personalKey='';funding='shared';fundingControl.value='shared';keyInput.value='';$('message').value='';save.checked=false;for(const name of ['pyorbe-save','pyorbe-history','pyorbe-theme'])storage.remove(name);try{sessionStorage.removeItem('pyorbe-privacy');}catch{}privacyAcknowledged=false;privacyNotice.hidden=false;delete document.documentElement.dataset.theme;render();notice('Dados locais do PyOrbe apagados.');update();});
+window.addEventListener('pagehide',()=>{personalKey='';keyInput.value='';});window.addEventListener('pageshow',()=>update());
 $('theme').addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=next;storage.set('pyorbe-theme',next);});
 function setMode(next){mode=next; $('mode-label').textContent=names[mode];document.querySelectorAll('[data-mode]').forEach(b=>{const active=b.dataset.mode===mode;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});}
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(!busy)setMode(b.dataset.mode);}));
 document.querySelectorAll('[data-suggestion]').forEach(b=>b.addEventListener('click',()=>{if(!busy){$('message').value=b.dataset.suggestion;update();$('message').focus();}}));
 function notice(text=''){ $('notice').textContent=text;$('notice').hidden=!text; }
-function update(){const v=$('message').value; $('count').textContent=`${v.length} / 8000`;$('send').disabled=busy||!accessReady()||!v.trim();$('message').readOnly=busy;$('new').disabled=busy;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=busy);updateFunding(); }
+function update(){const v=$('message').value; $('count').textContent=`${v.length} / 8000`;$('send').disabled=busy||!accessReady()||!v.trim();$('message').readOnly=busy;$('new').disabled=busy;$('clear-local').disabled=busy;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=busy);updateFunding(); }
 function append(role, content, pending=false){
   const item=document.createElement('article');item.className=`message ${role}`;
   const label=document.createElement('span');label.className='message-label';label.textContent=role==='user'?'Você':'PyOrbe';item.append(label);
@@ -44,6 +51,8 @@ function append(role, content, pending=false){
 function render(){document.querySelectorAll('.message').forEach(e=>e.remove());$('welcome').hidden=history.length>0;for(const m of history)append(m.role,m.content);}
 function context(message){let total=message.length;const selected=[];for(let i=history.length-2;i>=0&&selected.length<8;i-=2){const pair=history.slice(i,i+2).map(m=>({role:m.role,content:m.content.slice(0,8000)}));const n=pair.reduce((s,m)=>s+m.content.length,0);if(total+n>18000)break;total+=n;selected.unshift(...pair);}return selected;}
 async function token(){
+  // Do not load the third-party challenge until the visitor requests a response.
+  if(!window.turnstile&&!document.getElementById('turnstile-script')){const script=document.createElement('script');script.id='turnstile-script';script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';script.async=true;script.addEventListener('error',()=>script.remove());document.head.append(script);}
   for(let i=0;i<100&&!window.turnstile;i++)await new Promise(r=>setTimeout(r,100));
   if(!window.turnstile)throw new Error('verification_unavailable');
   return new Promise((resolve,reject)=>{
@@ -60,7 +69,7 @@ $('composer').addEventListener('submit',async e=>{
   e.preventDefault();const message=$('message').value.trim();if(!message||busy||!accessReady())return;
   if(personalKey&&message.includes(personalKey)){notice('Não coloque sua chave de API na conversa. Remova-a da mensagem.');return;}
   busy=true;notice();update();$('welcome').hidden=true;append('user',message);append('assistant','Preparando resposta…',true);$('thread').lastElementChild?.scrollIntoView({block:'nearest'});
-  try{const proof=await token();const requestHeaders={'Content-Type':'application/json'};if(funding==='personal')requestHeaders['X-PyOrbe-Provider-Key']=personalKey;const response=await fetch('/api/chat',{method:'POST',headers:requestHeaders,body:JSON.stringify({message,history:context(message),token:proof,mode,funding}),signal:AbortSignal.timeout(45000),redirect:'error'});const data=await response.json();if(!response.ok||typeof data.answer!=='string')throw new Error(data.error||'provider_unavailable');history.push({role:'user',content:message},{role:'assistant',content:data.answer});history=history.slice(-40);persist();$('message').value='';if(data.truncated)notice('Resposta interrompida pelo limite de tamanho. Você pode pedir para continuar.');}catch(err){notice(errors[err.message]||'Não foi possível enviar. Sua mensagem foi preservada; tente novamente.');}finally{busy=false;render();update();$('thread').lastElementChild?.scrollIntoView({block:'nearest'});$('message').focus();}
+  try{const proof=await token();const requestHeaders={'Content-Type':'application/json','X-PyOrbe-Privacy-Version':PRIVACY_VERSION};if(funding==='personal')requestHeaders['X-PyOrbe-Provider-Key']=personalKey;const response=await fetch('/api/chat',{method:'POST',headers:requestHeaders,body:JSON.stringify({message,history:context(message),token:proof,mode,funding}),signal:AbortSignal.timeout(45000),redirect:'error'});const data=await response.json();if(!response.ok||typeof data.answer!=='string')throw new Error(data.error||'provider_unavailable');history.push({role:'user',content:message},{role:'assistant',content:data.answer});history=history.slice(-40);persist();$('message').value='';if(data.truncated)notice('Resposta interrompida pelo limite de tamanho. Você pode pedir para continuar.');}catch(err){notice(errors[err.message]||'Não foi possível enviar. Sua mensagem foi preservada; tente novamente.');}finally{busy=false;render();update();$('thread').lastElementChild?.scrollIntoView({block:'nearest'});$('message').focus();}
 });
 render();update();
-try{const r=await fetch('/api/config',{cache:'no-store'});if(!r.ok)throw Error();config=await r.json();$('status').textContent=config.ready?'Disponível':'Não configurado';if(!config.ready)notice(errors.not_configured);}catch{$('status').textContent='Indisponível';notice('Não foi possível conectar ao serviço.');}update();
+try{const r=await fetch('/api/config',{cache:'no-store'});if(!r.ok)throw Error();config=await r.json();$('status').textContent=config.ready?'Disponível':config.legalReviewPending?'Homologação':'Não configurado';if(!config.ready)notice(config.legalReviewPending?errors.launch_review_pending:errors.not_configured);}catch{$('status').textContent='Indisponível';notice('Não foi possível conectar ao serviço.');}update();
