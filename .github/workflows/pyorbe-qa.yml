@@ -1,0 +1,57 @@
+name: PyOrbe QA - one-time deployment
+
+on:
+  push:
+    branches:
+      - feature/pyorbe-2.0
+    paths:
+      - 'pyorbe/deploy/qa-release.txt'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pyorbe-qa
+  cancel-in-progress: false
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: pyorbe
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Check and test
+        run: npm run check && npm test
+      - name: Verify QA deployment boundary
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const c = JSON.parse(fs.readFileSync('wrangler.qa.jsonc', 'utf8'));
+          assert.equal(c.name, 'pyorbe-qa');
+          assert.equal(c.workers_dev, true);
+          assert.equal(c.preview_urls, false);
+          assert.equal(c.vars.GROQ_ACCESS_APPROVED, 'false');
+          assert.equal(c.vars.TURNSTILE_HOSTNAME, 'pyorbe-qa.miguel-25-02-2011.workers.dev');
+          assert.equal(c.d1_databases.length, 1);
+          assert.equal(c.d1_databases[0].database_id, '3755b2a5-2fad-4fc8-981f-b76f6158bf43');
+          assert.equal(c.d1_databases[0].binding, 'DB');
+          assert.ok(!c.route && !c.routes && !c.env);
+          JS
+      - name: Install pinned Wrangler
+        run: npm install --no-save --package-lock=false wrangler@4.136.3
+      - name: Deploy only QA Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PYORBE_QA_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: fc70913a05d65a3f06dbf6404c384570
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Temporary QA token is missing"; exit 1; }
+          ./node_modules/.bin/wrangler deploy --config wrangler.qa.jsonc --name pyorbe-qa
