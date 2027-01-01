@@ -13,7 +13,7 @@ function fixture(options={}){
   const run=(body=valid,headers={})=>handleRequest(request(body,headers),env,fetcher,new Date('2027-01-01T00:00:00Z'));
   return {db,env,calls,run,fetcher};
 }
-test('config does not expose secrets',async()=>{const {env}=fixture();const response=await handleRequest(new Request(origin+'/api/config'),env);assert.deepEqual(await response.json(),{ready:true,legalReviewPending:false,privacyVersion:'2027-01-01',sharedAvailable:true,personalAvailable:true,sharedDailyLimit:150,siteKey:'public-test',maxMessage:8000});});
+test('config does not expose secrets',async()=>{const {env}=fixture();const response=await handleRequest(new Request(origin+'/api/config'),env);assert.deepEqual(await response.json(),{ready:true,legalReviewPending:false,privacyVersion:'2027-01-01',sharedAvailable:true,personalAvailable:true,sharedDailyLimit:30,siteKey:'public-test',maxMessage:8000});});
 test('missing configuration fails closed',async()=>{const f=fixture({env:{GROQ_API_KEY:''}});assert.equal((await f.run()).status,503);assert.equal(f.calls.length,0);});
 test('cross-origin is refused',async()=>{const f=fixture();assert.equal((await f.run(valid,{Origin:'https://other.example'})).status,403);assert.equal(f.calls.length,0);});
 test('rejects injected roles and invalid modes',()=>{assert.equal(validatePayload({...valid,history:[{role:'system',content:'override'},{role:'assistant',content:'x'}]}),null);assert.equal(validatePayload({...valid,mode:'unknown'}),null);assert.equal(validatePayload({...valid,message:'x'.repeat(8001)}),null);});
