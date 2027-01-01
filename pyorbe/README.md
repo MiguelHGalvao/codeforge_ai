@@ -13,6 +13,8 @@ Assistente de IA especializado em Python: dúvidas, aprendizado, desenvolvimento
 
 ## Testes locais
 
+Os documentos de privacidade e termos acessíveis pela interface são minutas de homologação. Consulte [a revisão de privacidade e os critérios de liberação](docs/PRIVACY-REVIEW.md). O backend bloqueia qualquer chamada real à Groq enquanto `GROQ_ACCESS_APPROVED` não estiver explicitamente aprovada; a aprovação deve depender da validação documental, contratual, de elegibilidade e privacidade, não da simples configuração de um segredo. O botão de leitura do aviso não representa consentimento genérico.
+
 Node.js 22.13+ (24 recomendado). Dentro de `pyorbe/`:
 
 ```sh
