@@ -10,6 +10,9 @@ const fail = (code, status) => json({ error: code }, status);
 const modes = Object.keys(MODE_PROMPTS);
 const positive = (v, fallback, max) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? Math.min(n, max) : fallback; };
 const present = e => Boolean(e.TURNSTILE_SECRET && e.TURNSTILE_SITE_KEY && e.QUOTA_HASH_SECRET && e.DB && e.TURNSTILE_HOSTNAME);
+// Fail closed until the operator has documented provider eligibility and legal review.
+const approved = e => e.GROQ_ACCESS_APPROVED === 'true';
+export const PRIVACY_VERSION = '2027-01-01';
 const validKey = key => typeof key === 'string' && /^[A-Za-z0-9_-]{20,256}$/.test(key);
 
 export function validatePayload(body) {
@@ -64,7 +67,8 @@ export async function handleRequest(request, env, fetcher = fetch, now = new Dat
   const url = new URL(request.url);
   if (url.pathname === '/api/config') {
     if (request.method !== 'GET') return fail('method_not_allowed', 405);
-    return json({ ready: present(env), sharedAvailable: present(env) && Boolean(env.GROQ_API_KEY), personalAvailable: present(env), sharedDailyLimit: positive(env.DAILY_GLOBAL_LIMIT, 150, 1000), siteKey: env.TURNSTILE_SITE_KEY || '', maxMessage: LIMITS.message });
+    const ready = present(env) && approved(env);
+    return json({ ready, legalReviewPending: !approved(env), privacyVersion: PRIVACY_VERSION, sharedAvailable: ready && Boolean(env.GROQ_API_KEY), personalAvailable: ready, sharedDailyLimit: positive(env.DAILY_GLOBAL_LIMIT, 150, 1000), siteKey: ready ? env.TURNSTILE_SITE_KEY : '', maxMessage: LIMITS.message });
   }
   if (url.pathname !== '/api/chat') {
     if (url.pathname.startsWith('/api/')) return fail('not_found', 404);
@@ -72,11 +76,13 @@ export async function handleRequest(request, env, fetcher = fetch, now = new Dat
   }
   if (request.method !== 'POST') return fail('method_not_allowed', 405);
   if (request.headers.get('Origin') !== url.origin || !request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) return fail('invalid_origin_or_content_type', 403);
+  if (!approved(env)) return fail('launch_review_pending', 503);
   if (!present(env)) return fail('not_configured', 503);
   let payload;
   try { payload = validatePayload(await limitedJSON(request)); }
   catch (e) { return fail(e.message === 'too_large' ? 'payload_too_large' : 'invalid_payload', e.message === 'too_large' ? 413 : 400); }
   if (!payload) return fail('invalid_payload', 400);
+  if (request.headers.get('X-PyOrbe-Privacy-Version') !== PRIVACY_VERSION) return fail('privacy_notice_required', 428);
   const personal = payload.funding === 'personal';
   const suppliedKey = request.headers.get('X-PyOrbe-Provider-Key');
   if (personal && !validKey(suppliedKey)) return fail('invalid_personal_key', 400);
