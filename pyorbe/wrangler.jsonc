@@ -4,7 +4,7 @@
   "compatibility_date": "2026-12-31",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "pyorbe-quota", "database_id": "00000000-0000-0000-0000-000000000000" }],
-  "vars": { "GROQ_MODEL": "openai/gpt-oss-20b", "TURNSTILE_SITE_KEY": "", "TURNSTILE_HOSTNAME": "", "DAILY_IP_LIMIT": "15", "DAILY_GLOBAL_LIMIT": "150" },
+  "vars": { "GROQ_MODEL": "openai/gpt-oss-20b", "TURNSTILE_SITE_KEY": "", "TURNSTILE_HOSTNAME": "", "DAILY_IP_LIMIT": "15", "DAILY_GLOBAL_LIMIT": "150", "GROQ_ACCESS_APPROVED": "false" },
   "triggers": { "crons": ["0 4 * * *"] },
   "observability": { "enabled": false }
 }
