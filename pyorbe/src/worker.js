@@ -68,7 +68,7 @@ export async function handleRequest(request, env, fetcher = fetch, now = new Dat
   if (url.pathname === '/api/config') {
     if (request.method !== 'GET') return fail('method_not_allowed', 405);
     const ready = present(env) && approved(env);
-    return json({ ready, legalReviewPending: !approved(env), privacyVersion: PRIVACY_VERSION, sharedAvailable: ready && Boolean(env.GROQ_API_KEY), personalAvailable: ready, sharedDailyLimit: positive(env.DAILY_GLOBAL_LIMIT, 150, 1000), siteKey: ready ? env.TURNSTILE_SITE_KEY : '', maxMessage: LIMITS.message });
+    return json({ ready, legalReviewPending: !approved(env), privacyVersion: PRIVACY_VERSION, sharedAvailable: ready && Boolean(env.GROQ_API_KEY), personalAvailable: ready, sharedDailyLimit: positive(env.DAILY_GLOBAL_LIMIT, 30, 1000), siteKey: ready ? env.TURNSTILE_SITE_KEY : '', maxMessage: LIMITS.message });
   }
   if (url.pathname !== '/api/chat') {
     if (url.pathname.startsWith('/api/')) return fail('not_found', 404);
@@ -106,7 +106,7 @@ export async function handleRequest(request, env, fetcher = fetch, now = new Dat
   // Reservations are intentionally not refunded on provider failure (fail closed).
   const day = now.toISOString().slice(0, 10);
   const maxIp = positive(env.DAILY_IP_LIMIT, 15, 100);
-  const maxGlobal = positive(env.DAILY_GLOBAL_LIMIT, 150, 1000);
+  const maxGlobal = positive(env.DAILY_GLOBAL_LIMIT, 30, 1000);
   try {
     const subject = await subjectHash(env.QUOTA_HASH_SECRET, ip, day);
     if (personal) {
