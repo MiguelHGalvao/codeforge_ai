@@ -21,6 +21,20 @@
       <button class="mode" data-mode="review" aria-pressed="false">▤ &nbsp; Revisar código</button>
     </nav>
     <div class="sidebar-bottom">
+      <section class="key-settings" aria-label="Fonte de acesso">
+        <label for="funding">Fonte de acesso</label>
+        <select id="funding"><option value="shared">Cota PyOrbe</option><option value="personal">Minha chave Groq</option></select>
+        <p id="funding-info" class="key-help">Cota compartilhada, sujeita a limites.</p>
+        <div id="personal-settings" hidden>
+          <label for="provider-key">Chave de API Groq</label>
+          <input id="provider-key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="256" placeholder="Chave Groq">
+          <button id="apply-key" type="button">Usar nesta sessão</button>
+          <button id="remove-key" type="button" hidden>Remover chave</button>
+          <p id="key-status" class="key-help" role="status">Chave não configurada.</p>
+          <p class="key-help">A chave é enviada via backend à Groq apenas para autenticar a solicitação. Não é salva. O uso e eventuais custos ficam na sua conta Groq.</p>
+          <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Gerenciar minhas chaves ↗</a>
+        </div>
+      </section>
       <label class="toggle"><input id="save" type="checkbox"> Salvar conversa neste dispositivo</label>
       <button id="theme" class="mode" aria-label="Alternar tema">◐ &nbsp; Alternar tema</button>
       <a href="https://github.com/MiguelHGalvao/codeforge_ai" target="_blank" rel="noopener">Código-fonte ↗</a>
